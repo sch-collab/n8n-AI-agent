@@ -1,0 +1,846 @@
+{
+  "name": "AI Leand Qualification Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "/new-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1072,
+        -400
+      ],
+      "id": "61ad27c5-992c-43e3-9d99-8854a680196b",
+      "name": "Webhook",
+      "webhookId": "be09b98c-907d-43c6-b44c-ff0605cd9e09",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": {{ false }}\n  \"message\": \"Missing required fields or invalid budget\"\n}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -112,
+        -192
+      ],
+      "id": "7c41768e-35ea-45e4-b583-534cd348e265",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4938cc07-723b-4b59-9aa7-1f26440dc89b",
+              "name": "=fullName",
+              "value": "={{ $json.fullName }}",
+              "type": "string"
+            },
+            {
+              "id": "a68c8e3b-2e9a-47fd-843e-1377a3274667",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "bd6cb4e0-42ab-4086-94de-1c37fa593efa",
+              "name": "company",
+              "value": "={{$json.company}}",
+              "type": "string"
+            },
+            {
+              "id": "5e69b058-6e32-48a2-bcb7-568aaea5121a",
+              "name": "budget",
+              "value": "={{ Number($json.budget || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "8d0a5a73-5e60-44c4-87c7-df8e9dd48c47",
+              "name": "projectDetails",
+              "value": "={{$json.projectDetails}}",
+              "type": "string"
+            },
+            {
+              "id": "a5abd2be-a367-4a15-9fef-31a44248b492",
+              "name": "receivedAt",
+              "value": "={{ new Date().toISOString() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -784,
+        -400
+      ],
+      "id": "ec16f94c-e857-4b57-8095-8ba7c041783b",
+      "name": "Normalize Lead"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9cf9da9b-8b7b-45c8-a70a-310ffffeb32b",
+              "leftValue": "={{ $json.fullName }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "4434f650-b6a1-40b4-83d0-e649b8c1f7da",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "74cbfd39-5750-4480-98ad-c47f43598146",
+              "leftValue": "={{ $json.projectDetails }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "984f077d-d37e-4693-a26f-5e931c2c3009",
+              "leftValue": "={{ $json.budget }}",
+              "rightValue": "={{ 0 }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -480,
+        -400
+      ],
+      "id": "5a7351dc-e114-498d-9d0a-2986cc96d72e",
+      "name": "Validate Required"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4.1-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an AI assistant helping qualify sales leads for a creative agency. \nBased on the project details and budget, analyze the lead and return ONLY a JSON object with these keys:\n - summary: A one-sentence summary of the lead's request.\n - serviceCategory: Classify the request into one of these categories: Website Redesign, eCommerce Build, Marketing, or Other.\n - qualificationScore: An integer score from 1-10 based on the project's clarity, budget, and potential value.\n - priority: A string indicating the lead's priority. This is the crucial decision-making step. Use the following logic:\n    * \"High\": If the budget is over $20,000 OR the projectDetails mention \"e-commerce\" or \"redesign\" with a budget over $15,000.\n     * \"Medium\": If the budget is between $5,000 and $20,000.\n     * \"Low\": If the budget is less than $5,000 or the request is unclear.\n - suggestedResponse: A short, personalized draft email to send back to the lead.\nInput:\nProject Details: {{$(\"Validate Required\").item.json.projectDetails}}\nBudget: {{$(\"Validate Required\").item.json.budget}}",
+              "role": "system"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {
+          "maxTokens": 400,
+          "temperature": 0.3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        -128,
+        -384
+      ],
+      "id": "7e13d26b-ce40-4667-afd5-464412668ba8",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "y3QuDD0WVsObtXHZ",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1R-wAyRSzET57iC1hBzG4lCnTtm5c8sAxSIH35MM_PuM/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1R-wAyRSzET57iC1hBzG4lCnTtm5c8sAxSIH35MM_PuM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $('Normalize Lead').item.json.fullName }}",
+            "Email": "={{ $('Normalize Lead').item.json.email }}",
+            "Company": "={{ $('Normalize Lead').item.json.company }}",
+            "Summary": "={{ $json[\"aiSummary \"] }}",
+            "Priority": "={{ $json[\"aiPriority \"] }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        960,
+        -880
+      ],
+      "id": "21750aa0-8313-4424-b974-d92e77748931",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "p8sJ3ABThc048CDM",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json[\"aiPriority \"] }}",
+                    "rightValue": "High",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "b2f8c8ee-6e39-466f-9d1f-86678b5e0269"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6ac5c315-cd7a-454c-9457-0c204f9a12f0",
+                    "leftValue": "={{ $json[\"aiPriority \"] }}",
+                    "rightValue": "Medium",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a9747595-197b-4720-ba1e-ff527d7c6a0d",
+                    "leftValue": "={{ $json[\"aiPriority \"] }}",
+                    "rightValue": "Low",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        688,
+        -592
+      ],
+      "id": "d0cc2f2d-135c-4870-8641-911c93a715bb",
+      "name": "Route by Priority"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C09CEH8KJMN",
+          "mode": "list",
+          "cachedResultName": "new-lead-channel"
+        },
+        "text": "=🔥 New High-Priority Lead! 🔥\nClient: {{ $('Normalize Lead').item.json.company }}\nSummary: {{ $json[\"aiSummary \"] }}\nScore: {{ $json[\"aiScore \"] }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        944,
+        -688
+      ],
+      "id": "bb2579ee-0de6-4e5c-8f8f-9b169c760960",
+      "name": "Send a message",
+      "webhookId": "f7ae33fa-d033-4fe3-aa8f-c433ff26bb84",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "zmhUc5V8B77FbxKN",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "=",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Our senior partner will be in touch shortly.",
+        "html": "={{ $json[\"aiSuggestedResponse \"] }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1088,
+        -608
+      ],
+      "id": "86568465-c9ff-4e5f-9728-733cfb93736f",
+      "name": "Send to a lead",
+      "webhookId": "be85049d-16d7-4c61-beac-dd119cdae20e"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1R-wAyRSzET57iC1hBzG4lCnTtm5c8sAxSIH35MM_PuM/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1R-wAyRSzET57iC1hBzG4lCnTtm5c8sAxSIH35MM_PuM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $('Normalize Lead').item.json.fullName }}",
+            "Email": "={{ $('Normalize Lead').item.json.email }}",
+            "Company": "={{ $('Normalize Lead').item.json.company }}",
+            "Summary": "={{ $json[\"aiSummary \"] }}",
+            "Priority": "={{ $json[\"aiPriority \"] }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1056,
+        -432
+      ],
+      "id": "38dd20d8-2ffb-488d-abc5-c69cafca9e28",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "p8sJ3ABThc048CDM",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "renzpatdu0601@gmail.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Following up",
+        "html": "={{ $json[\"aiSuggestedResponse \"] }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1168,
+        -272
+      ],
+      "id": "6ed5f8b0-5537-4eb4-b32e-f72fb736b8b4",
+      "name": "Standard follow-up",
+      "webhookId": "be85049d-16d7-4c61-beac-dd119cdae20e"
+    },
+    {
+      "parameters": {
+        "fromEmail": "renzpatdu0601@gmail.com",
+        "toEmail": "={{ $json.email }}",
+        "html": "=Thank you for your time. We don't move with your application.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1024,
+        -128
+      ],
+      "id": "d740eeaa-6779-4047-b695-bc0f96039acb",
+      "name": "Standard follow-up1",
+      "webhookId": "be85049d-16d7-4c61-beac-dd119cdae20e"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": {{ true }},\n  \"message\": \"New lead is received.\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -96,
+        -528
+      ],
+      "id": "8441e931-742c-4acf-986c-5045e4e4007f",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "867351dc-c31c-4e90-a23e-7c59a3255900",
+              "name": "aiSummary ",
+              "value": "={{ $json.message.content.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "d51c2fa1-c079-40d8-9c38-3da549c913d2",
+              "name": "aiServiceCategory ",
+              "value": "={{ $json.message.content.serviceCategory }}",
+              "type": "string"
+            },
+            {
+              "id": "ce525790-5655-4122-ac6a-abb0caedb122",
+              "name": "aiScore ",
+              "value": "={{ $json.message.content.qualificationScore }}",
+              "type": "number"
+            },
+            {
+              "id": "e99cbb1c-0e24-43e3-b32d-b91aefcd342a",
+              "name": "aiPriority ",
+              "value": "={{ $json.message.content.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "0e6b8820-e099-41f3-bb36-ed30ca7333ec",
+              "name": "aiSuggestedResponse ",
+              "value": "={{ $json.message.content.suggestedResponse }}",
+              "type": "string"
+            },
+            {
+              "id": "27f0ef6f-c004-4413-9e15-65dd2a3193d7",
+              "name": "fullName",
+              "value": "={{ $('Normalize Lead').item.json.fullName }}",
+              "type": "string"
+            },
+            {
+              "id": "ed7849e4-5c81-4949-9551-85d6ce3a1bfd",
+              "name": "email",
+              "value": "={{ $('Normalize Lead').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "9f6867f8-4aa3-4956-b79d-17e6b2eea4c7",
+              "name": "company",
+              "value": "={{ $('Normalize Lead').item.json.company }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        400,
+        -576
+      ],
+      "id": "6bbc14e2-125a-481b-9920-e43dc6c07ef3",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "content": "## Perceive",
+        "height": 624,
+        "width": 832
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1152,
+        -688
+      ],
+      "id": "071a4aac-5b7d-4291-9c75-2c9f8d99e1dd",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Reason",
+        "height": 608,
+        "width": 400
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -240,
+        -672
+      ],
+      "typeVersion": 1,
+      "id": "201586af-f371-4687-bb10-e3038e7296eb",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Act",
+        "height": 960,
+        "width": 1072
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        368,
+        -928
+      ],
+      "typeVersion": 1,
+      "id": "8f43b481-2f3d-4335-a0ca-19d8bbb5603c",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "### Test Cases\n\n##\n{\n  \"fullName\": \"Alex Morgan\",\n    \"email\": \"alex.m@examplecorp.com\",\n    \"company\": \"ExampleCorp\",\n    \"budget\": 25000,\n    \"projectDetails\": \"We are looking to completely overhaul our existing e-commerce website. We need a fresh design, a move to Shopify, and integration with our CRM. The current site feels dated and we want something sleek and modern to appeal to a younger demographic. Our timeline is aggressive.\"\n}\n\n\n{\n  \"fullName\": \"John Morgan\",\n    \"email\": \"john.m@CorpMedium.com\",\n    \"company\": \"CorpMedium\",\n    \"budget\": 5000,\n    \"projectDetails\": \"We are looking to completely redesign and update our existing website. The current site feels dated and we want something sleek and modern to appeal to a younger demographic. Our timeline is aggressive.\"\n}\n\n{\n  \"fullName\": \"Michael Morgan\",\n    \"email\": \"michael.m@CorpMedium.com\",\n    \"company\": \"CorpLow\",\n    \"budget\": 1000,\n    \"projectDetails\": \"We are looking to completely redesign and update our existing website.\"\n}\n",
+        "height": 576,
+        "width": 1344
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1168,
+        -1328
+      ],
+      "typeVersion": 1,
+      "id": "3e47e5ad-4973-427f-8dbd-274368c952ac",
+      "name": "Sticky Note3"
+    }
+  ],
+  "pinData": {
+    "Webhook": [
+      {
+        "json": {
+          "fullName": "John Morgan",
+          "email": "john.m@CorpMedium.com",
+          "company": "CorpMedium",
+          "budget": 5000,
+          "projectDetails": "We are looking to completely redesign and update our existing website. The current site feels dated and we want something sleek and modern to appeal to a younger demographic. Our timeline is aggressive."
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lead": {
+      "main": [
+        [
+          {
+            "node": "Validate Required",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Required": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Priority": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send to a lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Standard follow-up",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Standard follow-up1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    },
+    "Send to a lead": {
+      "main": [
+        []
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Route by Priority",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Hong_Kong",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": -1
+  },
+  "versionId": "d8441967-627c-4b59-8e55-bf19a13853c1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "603b63a9cc6a8f940e60d38ed6850cb5a40b78d616210d734d435ac1998605ca"
+  },
+  "id": "34Hgc15lveDTdKhn",
+  "tags": []
+}
